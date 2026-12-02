@@ -13,7 +13,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import banco, servico
@@ -46,6 +47,8 @@ async def ciclo(_: FastAPI):
 
 
 app = FastAPI(title="Frete Ótimo", version="1.0.0", lifespan=ciclo)
+# Permite abrir o front por outro servidor local (ex.: Live Server) ou direto do disco.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.middleware("http")
@@ -192,9 +195,9 @@ def exportar_dataset(did: int):
         "Content-Disposition": f'attachment; filename="medicoes_{did}.csv"'})
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def pagina():
-    return FileResponse(RAIZ / "static" / "index.html")
+    return RedirectResponse("/static/index.html")
 
 
-app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
+app.mount("/static", StaticFiles(directory=RAIZ / "static", html=True), name="static")
