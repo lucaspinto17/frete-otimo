@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frete Ótimo</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Frete Ótimo</h1>
+    <p>Qual velocidade de cruzeiro torna a viagem mais barata, respeitando o prazo?</p>
+  </div>
+  <aside class="persona">
+    <strong>Persona: Carla Menezes</strong> (fictícia), gestora de frota em Belém. Hoje a velocidade
+    é decidida pelo hábito (cerca de 80 km/h), sem saber quanto isso custa em diesel.
+  </aside>
+</header>
+
+<main>
+<form id="form" novalidate>
+  <fieldset>
+    <legend>Viagem</legend>
+    <label class="largo">Nome do cenário<input name="nome" type="text" maxlength="80" required></label>
+    <label>Distância (km)<input name="distancia_km" type="number" step="any" required></label>
+    <label>Prazo total (h)<input name="prazo_h" type="number" step="any" placeholder="sem prazo"></label>
+    <label>Velocidade praticada hoje (km/h)<input name="v_atual" type="number" step="any" required></label>
+    <label>Viagens por mês<input name="viagens_mes" type="number" step="1" required></label>
+    <label>Velocidade mínima (km/h)<input name="v_min" type="number" step="any" required></label>
+    <label>Velocidade máxima (km/h)<input name="v_max" type="number" step="any" required></label>
+  </fieldset>
+  <fieldset>
+    <legend>Caminhão e consumo</legend>
+    <label class="largo">Curva de consumo
+      <select name="fonte_curva">
+        <option value="literatura">Modelo da literatura, calibrado pelo seu km/L</option>
+        <option value="medida">Forma medida em testes publicados, calibrada pelo seu km/L</option>
+        <option value="dataset">Minhas medições importadas</option>
+      </select>
+    </label>
+    <label class="largo" id="campo-dataset" hidden>Conjunto de medições<select name="dataset_id"></select></label>
+    <label class="calibra">Rendimento médio (km/L)<input name="rendimento_km_l" type="number" step="any" required></label>
+    <label class="calibra">Medido a que velocidade média (km/h)<input name="v_referencia" type="number" step="any" required></label>
+    <label>Peso total carregado (kg)<input name="massa_total_kg" type="number" step="any" required></label>
+    <label>Manutenção e pneus (R$/km)<input name="custo_km" type="number" step="any" required></label>
+  </fieldset>
+  <fieldset>
+    <legend>Preços e tempo</legend>
+    <label>Diesel S10 (R$/L)<input name="preco_diesel" type="number" step="any" required></label>
+    <label>Arla 32 (R$/L)<input name="preco_arla" type="number" step="any" required></label>
+    <label>Salário do motorista (R$/mês)<input name="salario" type="number" step="any" required></label>
+    <label>Encargos (%)<input name="encargos_pct" type="number" step="any" required></label>
+    <label>Diárias (R$/mês)<input name="diaria_mes" type="number" step="any" required></label>
+    <label>Horas disponíveis por mês<input name="horas_mes" type="number" step="any" required></label>
+    <label class="largo">Outros custos por hora (R$/h)<input name="outros_custos_hora" type="number" step="any" required>
+      <small>Ex.: depreciação do conjunto pela ANTT ≈ 35,48. Use 0 se o tempo poupado não gerar outro frete.</small></label>
+  </fieldset>
+  <div class="acoes">
+    <button type="submit">Calcular velocidade ótima</button>
+    <button type="button" id="restaurar" class="sec">Restaurar exemplo</button>
+  </div>
+</form>
+
+<div class="saida">
+  <div id="erro" class="erro" role="alert" hidden></div>
+
+  <section id="resultado" hidden aria-live="polite">
+    <div class="recomendacao">
+      <p>Velocidade de cruzeiro recomendada</p>
+      <div class="velocidade"><span id="r-v"></span> <small>km/h</small></div>
+      <p id="r-frase"></p>
+      <ul id="r-avisos" class="avisos"></ul>
+    </div>
+    <dl id="r-numeros" class="numeros"></dl>
+
+    <article>
+      <h2>Custo da viagem por velocidade</h2>
+      <div id="grafico"></div>
+      <p class="nota">Área sombreada: velocidades fora do domínio permitido. Passe o cursor sobre o gráfico.</p>
+    </article>
+
+    <article id="como">
+      <h2>Como a solução foi escolhida</h2>
+      <div id="justificativa"></div>
+    </article>
+
+    <article>
+      <h2>Sensibilidade</h2>
+      <p>O que muda se um dado variar 20% para menos ou para mais.</p>
+      <div class="rolagem" id="t-sens"></div>
+      <p id="r-elast" class="nota"></p>
+      <h3>E se a curva de consumo for outra?</h3>
+      <div class="rolagem" id="t-robustez"></div>
+    </article>
+  </section>
+
+  <article>
+    <h2>Cenários salvos</h2>
+    <div class="rolagem" id="t-historico"></div>
+    <div class="acoes">
+      <a class="botao sec" href="/api/exportar.csv">Exportar CSV</a>
+      <a class="botao sec" href="/api/exportar.json">Exportar JSON</a>
+      <label class="botao sec">Importar JSON<input type="file" id="imp-json" accept=".json,application/json" hidden></label>
+    </div>
+  </article>
+
+  <article>
+    <h2>Medições de consumo do seu caminhão</h2>
+    <p>CSV com as colunas <code>velocidade_kmh</code> e <code>consumo_l_100km</code>, com pelo menos
+      4 velocidades diferentes. Há um exemplo em <code>data/exemplo_importacao.csv</code>.</p>
+    <div class="acoes">
+      <input type="text" id="ds-nome" placeholder="Nome do conjunto" maxlength="80" aria-label="Nome do conjunto">
+      <label class="botao sec">Importar CSV<input type="file" id="imp-csv" accept=".csv,text/csv" hidden></label>
+    </div>
+    <div class="rolagem" id="t-datasets"></div>
+  </article>
+  <p id="status" role="status"></p>
+</div>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
