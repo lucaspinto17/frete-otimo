@@ -6,6 +6,22 @@ const num = (x, c = 1) => x.toLocaleString("pt-BR", { minimumFractionDigits: c, 
 const OPCIONAIS = ["prazo_h"];
 let padroes = {};
 
+/* Endereço da API. Vazio = mesma origem (página servida pelo FastAPI). Se a página
+   foi aberta por outro servidor (ex.: Live Server do VS Code) ou direto do disco,
+   as rotas /api não existem ali (404/405); nesse caso usa o FastAPI local. */
+const API_PADRAO = "http://127.0.0.1:8000";
+let BASE = "";
+async function descobrirBase() {
+  if (location.protocol.startsWith("http")) {
+    try {
+      const r = await fetch("/api/saude");
+      if (r.ok && (await r.json()).status === "ok") return;
+    } catch { /* cai no endereço padrão */ }
+  }
+  BASE = API_PADRAO;
+}
+const rota = (url) => (url.startsWith("/api") ? BASE + url : url);
+
 /* Todo texto entra por textContent: nada vindo do usuário vira HTML. */
 function el(tag, attrs = {}, ...filhos) {
   const n = document.createElement(tag);
@@ -24,9 +40,9 @@ function tabela(cabecalho, linhas, destaque = () => false) {
 async function api(url, opcoes = {}) {
   let r;
   try {
-    r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opcoes });
+    r = await fetch(rota(url), { headers: { "Content-Type": "application/json" }, ...opcoes });
   } catch {
-    throw new Error("Não foi possível falar com o servidor. Verifique se ele está em execução.");
+    throw new Error(`Não foi possível falar com o servidor${BASE ? " em " + BASE : ""}. Inicie-o com: uvicorn app.main:app --reload`);
   }
   if (r.status === 204) return null;
   const corpo = await r.json().catch(() => ({}));
@@ -225,7 +241,7 @@ async function carregarDatasets(selecionar) {
   sel.value = atual;
   $("#t-datasets").replaceChildren(lista.length ? tabela(["Conjunto", "Medições", "R²", "Erro médio", ""],
     lista.map((d) => [d.nome, String(d.metricas.n), num(d.metricas.r2, 4), `${num(d.metricas.mape_pct, 2)}%`,
-      el("a", { href: `/api/datasets/${d.id}/exportar.csv` }, "Exportar")])) : el("p", { class: "nota" }, "Nenhum conjunto importado."));
+      el("a", { href: rota(`/api/datasets/${d.id}/exportar.csv`) }, "Exportar")])) : el("p", { class: "nota" }, "Nenhum conjunto importado."));
 }
 
 form.addEventListener("submit", tentar(async (ev) => {
@@ -263,6 +279,8 @@ aoEscolher("#imp-csv", async (texto, arq) => {
 });
 
 tentar(async () => {
+  await descobrirBase();
+  document.querySelectorAll('a[href^="/api"]').forEach((a) => a.setAttribute("href", rota(a.getAttribute("href"))));
   padroes = await api("/api/padroes");
   await carregarDatasets();
   preencher(padroes);
